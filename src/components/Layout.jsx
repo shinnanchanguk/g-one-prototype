@@ -7,6 +7,7 @@ import { useStore } from '../store.jsx';
 import Icon from './Icon.jsx';
 import { ProfileChip, ProfileModal } from './Profile.jsx';
 import { Avatar, num } from './ui.jsx';
+import Tour from '../tour/Tour.jsx';
 
 export const MENU = [
   { key: 'growth', label: '성장', icon: 'sprout', tone: 'green', sub: '나의 성장을 위한 공간', items: [
@@ -171,6 +172,8 @@ export default function Layout() {
   const [mobile, setMobile] = useState(false);
   const [prof, setProf] = useState(!st.s.profile.set);
   const [q, setQ] = useState('');
+  const [tour, setTour] = useState(false);
+  const startTour = () => { setMobile(false); setProf(false); setTour(true); };
   const loc = useLocation();
   // 메뉴에서 페이지를 고르면 펼친 하위 메뉴를 닫는다. 포인터가 메뉴를 벗어날 때까지 다시 열리지 않게 한다.
   const [shut, setShut] = useState(null);
@@ -210,6 +213,7 @@ export default function Layout() {
             ))}
           </nav>
           <div className="hdr__tools">
+            <button className="btn btn--sm btn--dark hdr__tour" onClick={startTour} aria-label="둘러보기"><Icon name="compass" size={16} /><span>둘러보기</span></button>
             <ProfileChip onOpen={() => setProf(true)} />
             <button className="iconbtn hdr__search-btn" aria-label="검색" onClick={() => nav('/search')}><Icon name="search" size={21} /></button>
             <Bell />
@@ -240,6 +244,7 @@ export default function Layout() {
       </footer>
 
       <ProfileModal open={prof} onClose={() => setProf(false)} />
+      <Tour open={tour} onClose={() => setTour(false)} />
 
       {mobile && (
         <div className="drawer" onMouseDown={(e) => e.target === e.currentTarget && setMobile(false)}>
@@ -248,6 +253,7 @@ export default function Layout() {
               <span className="logo">교원성장<span>플랫폼</span></span>
               <button className="iconbtn" onClick={() => setMobile(false)} aria-label="메뉴 닫기"><Icon name="x" /></button>
             </div>
+            <button className="drawer__tour" onClick={startTour}><Icon name="compass" size={18} /><span><b>둘러보기</b> 이 플랫폼을 만든 이야기를 따라가 봐요</span><Icon name="right" size={14} /></button>
             <button className="drawer__profile" onClick={() => { setMobile(false); setProf(true); }}><Icon name="user" size={16} /><span><b>내 정보</b> {profileLabel(st.s.profile, st.s.profile.office.replace('교육지원청', ''))}</span><Icon name="right" size={14} /></button>
             <form className="searchbox" onSubmit={(e) => { submit(e); setMobile(false); }}>
               <Icon name="search" size={17} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="통합 검색" aria-label="통합 검색" />

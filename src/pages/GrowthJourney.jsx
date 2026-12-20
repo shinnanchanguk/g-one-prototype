@@ -5,6 +5,7 @@ import { Avatar, Chip, Empty, Field, PageHead, Panel, Progress, Stat, Tabs, fmtD
 import { AreaLadder, BadgeHex, STAGE_TONE as KIND_TONE } from '../components/cards.jsx';
 import { AREAS, BADGE_STAGES, BADGES, COMMUNITIES, EXPERT_RULE, MATERIALS, ME, OPEN_CLASSES, ROOMS, TODAY, TRAININGS, areaOf, badgeOf, expertAreas } from '../data/seed.js';
 import { uid, useStore } from '../store.jsx';
+import { useTourCmd } from '../tour/bus.js';
 
 const STAGES = BADGE_STAGES.map((sg) => sg.key);
 const doneOf = (a) => BADGE_STAGES.filter((sg) => badgeOf(a.key, sg.key)?.got).length;
@@ -194,6 +195,7 @@ function Expert() {
 export default function GrowthJourney() {
   const st = useStore();
   const [tab, setTab] = useState('roadmap');
+  useTourCmd((d) => { if (typeof d.journey === 'string') setTab(d.journey); });
   const [editing, setEditing] = useState(false);
   const intro = st.s.intro ?? ME.intro;
   const [draft, setDraft] = useState(intro);

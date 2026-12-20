@@ -7,6 +7,28 @@ import { LEVELS, MATERIALS, ME, MODULES, OUTCOMES, ROOMS, TODAY, TRAININGS } fro
 import { fitsBand, sortByProfile, sortModeFor } from '../fit.js';
 import { matCat, thumbsFor } from '../thumbs.js';
 import { uid, useStore } from '../store.jsx';
+import { useGoalCats } from '../goal.js';
+
+// 성장 설계에서 세운 목표를 배움 화면 위에 보여 주고, 그 분야 카드만 볼 수 있게 한다
+function GoalBar({ g, only, setOnly, count, what }) {
+  if (!g.goals.length) {
+    return (
+      <div className="goalbar goalbar--empty">
+        <Icon name="flag" size={16} />
+        <span>성장 설계에서 목표를 세우면, 그 목표에 맞는 {what}에 표시가 붙어요.</span>
+        <Link to="/growth/design" className="btn btn--sm btn--line">성장 설계 하기</Link>
+      </div>
+    );
+  }
+  return (
+    <div className="goalbar">
+      <Icon name="flag" size={16} />
+      <span className="goalbar__txt"><b>내 성장 목표</b>{g.goals.map((x) => x.title).join(' · ')}</span>
+      <span className="mono goalbar__n">맞는 {what} {count}개 표시</span>
+      <label className="check check--pill"><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} />내 목표에 맞는 것만</label>
+    </div>
+  );
+}
 
 const CATS = ['전체', '수업·평가', '디지털·AI', '생활교육', '학급경영', '진로교육', '교육과정', '업무 역량', '정신건강·자기돌봄'];
 const RESOURCES = [
@@ -34,6 +56,8 @@ export function Trainings() {
   const [target, setTarget] = useState('신규·경력 모두');
   const [cat, setCat] = useState('전체');
   const [sort, setSort] = useState(sortModeFor(p) === '교과' ? '교과 먼저' : '학교급 먼저');
+  const g = useGoalCats();
+  const [onlyGoal, setOnlyGoal] = useState(false);
   // 내 정보에서 담당을 바꾸면 정렬 기준도 따라 바꾼다
   useEffect(() => { setSort(sortModeFor(p) === '교과' ? '교과 먼저' : '학교급 먼저'); }, [p.subject, p.level]);
 
@@ -52,10 +76,11 @@ export function Trainings() {
     if (sort === '만족도 순') return [...base].sort((a, b) => b.rating - a.rating);
     return sortByProfile(pre, p, sort === '교과 먼저' ? '교과' : '학교급');
   }, [org, type, level, mode, target, cat, q, sort, p, st.s]);
+  const shown = onlyGoal ? list.filter((t) => g.goalOf(t.cat)) : list;
 
   if (['module', 'make'].includes(sp.get('tab'))) return <Navigate to={sp.get('tab') === 'make' ? '/learn/modules?tab=mine&make=1' : '/learn/modules'} replace />;
 
-  const trainImgs = thumbsFor(list, (t) => t.cat);
+  const trainImgs = thumbsFor(shown, (t) => t.cat);
   return (
     <div className="container">
       <PageHead crumbs={['배움', '연수']} code="2.1 · 직무연수 · 자율연수 · 교육청/지원청 연수 신청" title="연수" desc="경기도교육청, 교육지원청, 교육연수원의 직무연수와 연구회 자율연수를 대면·원격 구분 없이 한곳에서 찾고 신청합니다.">
@@ -69,17 +94,18 @@ export function Trainings() {
         <Select label="대상" value={target} onChange={setTarget} options={['신규·경력 모두', '신규 교사', '경력 교사']} />
       </div>
       <div className="chips chips--scroll">{CATS.map((c) => <button key={c} className={`chip chip--btn ${cat === c ? 'is-on' : ''} ${c === '정신건강·자기돌봄' ? 'chip--care' : ''}`} onClick={() => setCat(c)}>{c === '정신건강·자기돌봄' && <Icon name="leaf" size={13} />}{c}</button>)}</div>
+      <GoalBar g={g} only={onlyGoal} setOnly={setOnlyGoal} count={list.filter((t) => g.goalOf(t.cat)).length} what="연수" />
       <Panel>
         <div className="row-between">
           <Tabs size="sm" value={org} onChange={setOrg} items={['전체', ...ORGS].map((o) => ({ value: o, label: `${o === '전체' ? '전체 주관' : o} ${TRAININGS.filter((t) => o === '전체' || t.org === o).length}` }))} />
           <div className="row-end">
-            <span className="mono">{list.length}건 · {p.level}{p.subject ? ` · ${p.subject}` : ''} 기준</span>
+            <span className="mono">{shown.length}건 · {p.level}{p.subject ? ` · ${p.subject}` : ''} 기준</span>
             <Select label="정렬" size="sm" value={sort} onChange={setSort} options={T_SORTS} />
           </div>
         </div>
         <div className="tcards">
-          {list.map((t, i) => <TrainingCard key={t.id} t={t} thumb={trainImgs[i]} />)}
-          {!list.length && <Empty text="조건에 맞는 연수가 없어요. 조건을 줄여 보세요." />}
+          {shown.map((t, i) => <TrainingCard key={t.id} t={t} thumb={trainImgs[i]} goal={g.goalOf(t.cat)} />)}
+          {!shown.length && <Empty text="조건에 맞는 연수가 없어요. 조건을 줄여 보세요." />}
         </div>
       </Panel>
       {q.trim() && (() => {
@@ -112,10 +138,13 @@ export function Modules() {
   const making = tab === 'mine' && sp.get('make') === '1';
   const [cat, setCat] = useState('전체');
   const [mod, setMod] = useState(null);
+  const g = useGoalCats();
+  const [onlyGoal, setOnlyGoal] = useState(false);
   const [form, setForm] = useState({ title: '', cat: '수업·평가', weeks: 3, items: [], custom: '', share: '전체' });
   const all = [...st.s.myModules, ...MODULES];
   const canSee = (m) => m.mine || m.share === '전체' || (m.share === '우리 학교' && m.school === p.school);
   const rec = sortByProfile(all.filter((m) => !m.mine && canSee(m) && (cat === '전체' || m.cat === cat)), p).sort((a, b) => (b.share === '우리 학교' && fitsBand(b, p.band)) - (a.share === '우리 학교' && fitsBand(a, p.band)));
+  const recShown = onlyGoal ? rec.filter((m) => g.goalOf(m.cat)) : rec;
   const made = all.filter((m) => m.mine);
   const taken = all.filter((m) => !m.mine && st.s.takenModules[m.id]);
 
@@ -144,8 +173,9 @@ export function Modules() {
             <div className="chips chips--scroll">{CATS.map((c) => <button key={c} className={`chip chip--btn ${cat === c ? 'is-on' : ''}`} onClick={() => setCat(c)}>{c}</button>)}</div>
             <span className="mono">{p.subject || p.level} 선생님께 맞는 순</span>
           </div>
-          <div className="modgrid mt">{rec.map((m) => <ModuleCard key={m.id} m={m} onOpen={setMod} />)}</div>
-          {!rec.length && <Empty text="이 분야의 모듈이 아직 없어요. 직접 만들어 보세요."><button className="btn btn--dark" onClick={() => setSp({ tab: 'mine', make: '1' })}>모듈 만들기</button></Empty>}
+          <GoalBar g={g} only={onlyGoal} setOnly={setOnlyGoal} count={rec.filter((m) => g.goalOf(m.cat)).length} what="모듈" />
+          <div className="modgrid mt">{recShown.map((m) => <ModuleCard key={m.id} m={m} onOpen={setMod} goal={g.goalOf(m.cat)} />)}</div>
+          {!recShown.length && <Empty text="이 분야의 모듈이 아직 없어요. 직접 만들어 보세요."><button className="btn btn--dark" onClick={() => setSp({ tab: 'mine', make: '1' })}>모듈 만들기</button></Empty>}
         </>
       )}
 
@@ -211,10 +241,12 @@ export function Materials() {
   const [type, setType] = useState('전체 유형');
   const [level, setLevel] = useState('전체 학교급');
   const [sort, setSort] = useState('나에게 맞는 순');
+  const [cat, setCat] = useState('전체');
   const [up, setUp] = useState(false);
   const [f, setF] = useState({ title: '', type: '수업자료', level: '초등학교', subject: '', desc: '', file: '' });
   const all = [...st.s.myMaterials, ...MATERIALS];
-  const filtered = all.filter((m) => (type === '전체 유형' || m.type === type) && (level === '전체 학교급' || m.level === level || m.level === '전체') && (!q || (m.title + m.desc + m.subject + m.author).includes(q)))
+  const inCat = (m) => cat === '전체' || matCat(m) === cat;
+  const filtered = all.filter((m) => inCat(m) && (type === '전체 유형' || m.type === type) && (level === '전체 학교급' || m.level === level || m.level === '전체') && (!q || (m.title + m.desc + m.subject + m.author).includes(q)))
     .sort((a, b) => (sort === '최신 등록순' ? b.date.localeCompare(a.date) : sort === '다운로드 순' ? b.downloads - a.downloads : b.likes - a.likes));
   const list = sort === '나에게 맞는 순' ? sortByProfile(filtered, st.s.profile) : filtered;
 
@@ -241,6 +273,7 @@ export function Materials() {
         <Select label="유형" value={type} onChange={setType} options={['전체 유형', '수업자료', '학습지도안', '장학자료', '평가자료', '생활교육', '진로자료']} />
         <Select label="학교급" value={level} onChange={setLevel} options={['전체 학교급', ...LEVELS]} />
       </div>
+      <div className="chips chips--scroll tour-matcats">{CATS.map((c) => { const n = all.filter((m) => c === '전체' || matCat(m) === c).length; return <button key={c} className={`chip chip--btn ${cat === c ? 'is-on' : ''} ${c === '정신건강·자기돌봄' ? 'chip--care' : ''}`} disabled={n === 0 && c !== '전체'} onClick={() => setCat(c)}>{c === '정신건강·자기돌봄' && <Icon name="leaf" size={13} />}{c}<span className="chip__n">{n}</span></button>; })}</div>
       <div className="row-between sortrow"><Tabs size="sm" className="tabs--scroll" value={sort} onChange={setSort} items={['나에게 맞는 순', '좋아요 순', '최신 등록순', '다운로드 순']} /><span className="mono">{list.length}건</span></div>
       <div className="mgrid">{list.map((m, i) => <MaterialCard key={m.id} m={m} thumb={matImgs[i]} />)}</div>
       {!list.length && <Empty text="조건에 맞는 자료가 없어요" />}

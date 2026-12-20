@@ -2,13 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Radar, radarColor } from '../components/charts.jsx';
 import Icon from '../components/Icon.jsx';
-import { Chip, PageHead, Panel } from '../components/ui.jsx';
+import { Avatar, Chip, Modal, PageHead, Panel } from '../components/ui.jsx';
 import { AREA_QUESTIONS, AREAS, GROWTH_TYPES, MENTORS, MODULES, ROOMS, SCALE, TODAY, TRAININGS } from '../data/seed.js';
-import { trainingState } from '../components/cards.jsx';
+import { ModuleCard, TrainingCard, trainingState } from '../components/cards.jsx';
+import { useTourCmd } from '../tour/bus.js';
 import { anonBand, uid, useStore } from '../store.jsx';
 
 export const AREA_CAT = Object.fromEntries(AREAS.map((a) => [a.key, a.cat]));
 const STEPS = ['고민 입력', '성장 출발점 찾기', 'AI 성장 키워드', '도움 찾기', '새 성장 목표'];
+const EXAMPLE_SCORES = Object.fromEntries(AREAS.map((a, i) => [a.key, [3, 3, 2, 3, 2, 3, 3, 3, 2, 1][i]]));
 const SAMPLE = '수학 시간에 발표하는 아이들이 늘 같아요. 조용한 아이들도 스스로 질문하고 생각을 나누는 수업을 만들고 싶습니다. 요즘은 업무에 지쳐서 수업 준비할 여유도 부족해요.';
 
 function analyze(text, scores) {
@@ -34,6 +36,26 @@ export default function GrowthDesign() {
   const [goal, setGoal] = useState('');
   const [tasks, setTasks] = useState([]);
   const [newTask, setNewTask] = useState('');
+  // 도움 찾기에서 고른 연수·모듈·학습방·멘토는 다른 화면으로 넘기지 않고 창으로 보여 준다(넘어가면 설계가 STEP 1로 돌아가던 문제)
+  const [peek, setPeek] = useState(null);
+  const [slot, setSlot] = useState('');
+
+  // 튜토리얼: 예시 고민과 예시 응답을 채운 채로 원하는 단계를 보여 준다
+  useTourCmd((d) => {
+    if (!Number.isInteger(d.growth) || d.growth < 0 || d.growth > 4) return;
+    setPeek(null);
+    if (d.growth >= 0) setText((t) => (t.trim().length >= 10 ? t : SAMPLE));
+    if (d.growth >= 1) setScores((sc) => (AREAS.every((a) => sc[a.key]) ? sc : EXAMPLE_SCORES));
+    setStep(d.growth);
+  });
+  useEffect(() => {
+    const bar = document.querySelector('.stepper');
+    if (!bar) return;
+    bar.scrollIntoView({ block: 'nearest' });
+    // 좁은 폭에서는 단계 줄이 옆으로 밀리므로, 지금 단계가 보이게 가운데로 가져온다
+    const on = bar.querySelector('.is-on');
+    if (on) bar.scrollLeft += on.getBoundingClientRect().left - bar.getBoundingClientRect().left - (bar.clientWidth - on.offsetWidth) / 2;
+  }, [step]);
 
   const filled = AREAS.every((a) => scores[a.key]);
   const res = useMemo(() => (filled ? analyze(text, scores) : null), [filled, text, scores]);
@@ -83,7 +105,7 @@ export default function GrowthDesign() {
 
   return (
     <div className="container">
-      <PageHead crumbs={['성장', '성장 설계']} code="1.1 · 성장 출발점 찾기 · 성장 목표 세우기" title="성장 설계" desc="남이 매기는 평가가 아니라 “어떤 교사가 되고 싶은가”를 스스로 묻고 지금 서 있는 자리에서 내 경험을 바탕으로 성장을 설계합니다." />
+      <PageHead crumbs={['성장', '성장 설계']} code="1.1 · 성장 출발점 찾기 · 성장 목표 세우기" title="성장 설계" desc="남이 매기는 평가가 아니라 “어떤 교사가 되고 싶은가”를 스스로 묻고, 지금까지의 내 경험을 바탕으로 성장을 설계합니다." />
 
       <ol className="stepper">
         {STEPS.map((s, i) => (
@@ -96,7 +118,7 @@ export default function GrowthDesign() {
       </ol>
 
       {step === 0 && (
-        <Panel title="가장 깊은 수업 고민이나 도전하고 싶은 배움은 무엇인가요?" code="STEP 1" desc="서술형으로 편하게 적어 주세요. AI가 성장 키워드를 찾아 드려요.">
+        <Panel className="tour-gd" title="가장 깊은 수업 고민이나 도전하고 싶은 배움은 무엇인가요?" code="STEP 1" desc="서술형으로 편하게 적어 주세요. AI가 성장 키워드를 찾아 드려요.">
           <textarea className="ta" rows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder="예) 학생들이 스스로 질문하는 수업을 만들고 싶은데, 어디서부터 바꿔야 할지 모르겠어요." aria-label="고민 서술" />
           <div className="row-between">
             <label className="check"><input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} /> 이 고민을 <b>쫑알쫑알</b>에도 익명으로 올려 동료 의견 받기</label>
@@ -106,7 +128,7 @@ export default function GrowthDesign() {
       )}
 
       {step === 1 && (
-        <Panel title="성장 출발점 찾기" code="STEP 2" desc="10개 영역마다 지금 내 모습에 가장 가까운 것을 골라 주세요. 있는 그대로가 좋아요.">
+        <Panel className="tour-gd" title="성장 출발점 찾기" code="STEP 2" desc="10개 영역마다 지금 내 모습에 가장 가까운 것을 골라 주세요. 있는 그대로가 좋아요.">
           <div className="diag">
             {AREAS.map((a, i) => (
               <div key={a.key} className="diag__q">
@@ -123,14 +145,14 @@ export default function GrowthDesign() {
           </div>
           <div className="row-between">
             <span className="mono">{Object.keys(scores).length} / 10 영역 골랐어요</span>
-            <button className="btn btn--line btn--sm" onClick={() => setScores(Object.fromEntries(AREAS.map((a, i) => [a.key, [3, 3, 2, 3, 2, 3, 3, 3, 2, 1][i]])))}>예시 응답 채우기</button>
+            <button className="btn btn--line btn--sm" onClick={() => setScores(EXAMPLE_SCORES)}>예시 응답 채우기</button>
           </div>
         </Panel>
       )}
 
       {step === 2 && res && (
         <div className="grid2">
-          <Panel dark title="AI 성장 키워드 분석" code="STEP 3">
+          <Panel dark className="tour-gd" title="AI 성장 키워드 분석" code="STEP 3">
             {thinking ? (
               <div className="ai-think"><Icon name="spark" size={28} className="spin" /><p>고민 글과 고른 답을 읽고 있어요…</p></div>
             ) : (
@@ -147,7 +169,7 @@ export default function GrowthDesign() {
               </div>
             )}
           </Panel>
-          <Panel title="10개 영역 한눈에 보기" code="나의 성장 출발점">
+          <Panel className="tour-gd-radar" title="10개 영역 한눈에 보기" code="나의 성장 출발점">
             <label className="check"><input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} /> 지난 기록과 겹쳐 보기</label>
             {(() => {
               const series = [...(compare ? history.slice(-2) : []), { label: '오늘', scores }];
@@ -163,27 +185,27 @@ export default function GrowthDesign() {
       )}
 
       {step === 3 && res && (
-        <Panel title="도움 찾기" code="STEP 4" desc="필요한 배움과 동료의 도움을 적으면, 함께 키우면 좋을 영역에 맞춰 배움을 연결해 드려요.">
+        <Panel className="tour-gd" title="도움 찾기" code="STEP 4" desc="필요한 배움과 동료의 도움을 적으면, 함께 키우면 좋을 영역에 맞춰 배움을 연결해 드려요.">
           <textarea className="ta" rows={3} value={need} onChange={(e) => setNeed(e.target.value)} placeholder="예) 짝 토의 구조를 실제로 써 본 선생님의 수업을 보고 싶어요." aria-label="필요한 도움" />
           <div className="recs">
             {recs.map((r) => (
               <div key={r.area.key} className="rec">
                 <p className="rec__head"><span className="mono">함께 키울 영역</span><b>{r.area.name}</b></p>
                 <ul>
-                  {r.trainings.map((t) => <li key={t.id}><Icon name="school" size={15} className="c-blue" /><Link to={`/learn/trainings?q=${encodeURIComponent(t.title)}`}>{t.title}</Link><span className="mono">{t.type}연수 · {t.hours ? `${t.hours}시간` : '인정시간 없음'}</span></li>)}
-                  {r.modules.map((m) => <li key={m.id}><Icon name="layers" size={15} className="c-purple" /><Link to="/learn/modules">{m.title}</Link><span className="mono">배움 모듈</span></li>)}
-                  {r.rooms.map((m) => <li key={m.id}><Icon name="book" size={15} className="c-orange" /><Link to="/learn/rooms">{m.title}</Link><span className="mono">학습방</span></li>)}
-                  {r.mentor && <li><Icon name="users" size={15} className="c-green" /><Link to={`/together/mentors?m=${r.mentor.id}`}>{r.mentor.name} 멘토 ({r.mentor.verified ?? r.mentor.role})</Link><span className="mono">멘토</span></li>}
+                  {r.trainings.map((t) => <li key={t.id}><Icon name="school" size={15} className="c-blue" /><button className="linkbtn rec__open" onClick={() => setPeek({ kind: 'training', item: t })}>{t.title}</button><span className="mono">{t.type}연수 · {t.hours ? `${t.hours}시간` : '인정시간 없음'}</span></li>)}
+                  {r.modules.map((m) => <li key={m.id}><Icon name="layers" size={15} className="c-purple" /><button className="linkbtn rec__open" onClick={() => setPeek({ kind: 'module', item: m })}>{m.title}</button><span className="mono">배움 모듈</span></li>)}
+                  {r.rooms.map((m) => <li key={m.id}><Icon name="book" size={15} className="c-orange" /><button className="linkbtn rec__open" onClick={() => setPeek({ kind: 'room', item: m })}>{m.title}</button><span className="mono">학습방</span></li>)}
+                  {r.mentor && <li><Icon name="users" size={15} className="c-green" /><button className="linkbtn rec__open" onClick={() => { setSlot(''); setPeek({ kind: 'mentor', item: r.mentor, area: r.area }); }}>{r.mentor.name} 멘토 ({r.mentor.verified ?? r.mentor.role})</button><span className="mono">멘토</span></li>}
                 </ul>
               </div>
             ))}
           </div>
-          <Link to="/learn/trainings" className="btn btn--dark"><Icon name="book" size={16} />배움 메뉴로 가서 더 찾아보기</Link>
+          <p className="rec__hint"><Icon name="info" size={14} /> 이름을 누르면 이 화면에서 바로 자세히 보고 신청하거나 담을 수 있어요. 설계는 그대로 이어져요.</p>
         </Panel>
       )}
 
       {step === 4 && res && (
-        <Panel title="새로운 성장 목표 세우기" code="STEP 5" desc="목표별로 배움·나눔·동행 과제를 연결하면 나의 성장 여정에 쌓여요.">
+        <Panel className="tour-gd" title="새로운 성장 목표 세우기" code="STEP 5" desc="목표별로 배움·나눔·동행 과제를 연결하면 나의 성장 여정에 쌓여요.">
           <label className="field"><span className="field__label">성장 목표</span><input className="input" value={goal} onChange={(e) => setGoal(e.target.value)} /></label>
           <p className="field__label">실천 과제</p>
           <ul className="tasks">
@@ -198,6 +220,8 @@ export default function GrowthDesign() {
           </form>
         </Panel>
       )}
+
+      <RecPeek peek={peek} onClose={() => setPeek(null)} slot={slot} setSlot={setSlot} goal={res?.type.title} />
 
       <div className="stepnav">
         <button className="btn btn--line" disabled={step === 0} onClick={() => setStep(step - 1)}><Icon name="left" size={16} />이전</button>
@@ -218,5 +242,51 @@ export default function GrowthDesign() {
         </div>
       </Panel>
     </div>
+  );
+}
+
+function RecPeek({ peek, onClose, slot, setSlot, goal }) {
+  const st = useStore();
+  if (!peek) return <Modal open={false} onClose={onClose} />;
+  const { kind, item } = peek;
+  if (kind === 'training') {
+    return <Modal open onClose={onClose} title="연수 자세히 보기" wide><TrainingCard t={item} defaultOpen /></Modal>;
+  }
+  if (kind === 'module') {
+    return <Modal open onClose={onClose} title="배움 모듈 자세히 보기" wide><ModuleCard m={item} /></Modal>;
+  }
+  if (kind === 'room') {
+    const joined = item.mine || !!st.s.joinedRooms[item.id];
+    return (
+      <Modal open onClose={onClose} title={item.title} footer={
+        <button className={`btn ${joined ? 'btn--line' : 'btn--orange'}`} onClick={() => { if (item.mine) return; st.toggle('joinedRooms', item.id); st.toast(joined ? '학습방에서 나왔어요' : '학습방에 들어왔어요 · 학습방 메뉴에서 이어서 볼 수 있어요'); }}>
+          {joined ? <><Icon name="check" size={15} />학습 중</> : '학습방 들어가기'}
+        </button>}>
+        <p className="lead">{item.desc}</p>
+        <dl className="dl"><dt>분야</dt><dd>{item.cat}</dd><dt>함께하는 선생님</dt><dd>{item.members.toLocaleString('ko-KR')}명 · 글 {item.posts}개</dd>{item.nextTask && <><dt>지금 하는 과제</dt><dd>{item.nextTask}</dd></>}</dl>
+      </Modal>
+    );
+  }
+  const m = item;
+  const sent = st.mentoringsAll.some((x) => x.mentorId === m.id && x.step < 4);
+  const apply = () => {
+    if (!slot) { st.toast('가능 일정을 하나 골라 주세요', 'warn'); return; }
+    const topic = `${peek.area.name} · ${goal ?? '성장 설계에서 찾은 고민'}`;
+    st.patch((s) => ({ myMentorings: [{ id: uid('g'), role: '멘티', mentorId: m.id, partner: m.name, field: m.fields[0], topic, step: 0, created: TODAY, sessions: [], next: `${m.name} 멘토님 수락 대기 · 희망 ${slot}` }, ...s.myMentorings] }));
+    st.award('활동', 10, `멘토링 신청: ${m.name}`);
+    st.toast(`${m.name} 선생님께 멘토링을 신청했어요 · 멘토링 현황에서 볼 수 있어요`);
+    onClose();
+  };
+  return (
+    <Modal open onClose={onClose} title={`${m.name} 선생님`} footer={sent ? <span className="mono">이미 신청한 멘토예요 · 멘토링 현황에서 볼 수 있어요</span> : <button className="btn btn--dark" onClick={apply}><Icon name="send" size={15} />멘토링 신청</button>}>
+      {m.verified && <p className="vbadge"><Icon name="shield" size={16} /> 우수멘토 · {m.verified}</p>}
+      <div className="detail-meta"><Avatar name={m.name} size={48} /><div><b>{m.name} 선생님</b><span>{m.school} · {m.role} · 경력 {m.years}년</span></div></div>
+      <p className="lead">{m.intro}</p>
+      <dl className="dl"><dt>분야</dt><dd>{m.fields.join(', ')}</dd><dt>가능 권역</dt><dd>{m.region.join(', ')}</dd><dt>활동 경험</dt><dd>멘토링 {m.sessions}회 · 평균 만족 {m.rating}점</dd></dl>
+      {!sent && <>
+        <p className="field__label">가능 일정</p>
+        <div className="slots">{m.slots.map((sl) => <button key={sl} type="button" className={slot === sl ? 'is-on' : ''} onClick={() => setSlot(sl)}><Icon name="clock" size={14} />{sl}</button>)}</div>
+      </>}
+    </Modal>
   );
 }

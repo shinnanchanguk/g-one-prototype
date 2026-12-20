@@ -32,5 +32,16 @@ export const thumbsFor = (items, catOf, near = 1) => {
   });
   return out;
 };
-// 교육자료는 분야 대신 유형·제목으로 가장 가까운 분야를 고른다
-export const matCat = (m) => (m.type === '생활교육' ? '생활교육' : /AI|디지털/.test(m.title) ? '디지털·AI' : m.type === '진로자료' ? '진로교육' : m.type === '장학자료' ? '업무 역량' : '수업·평가');
+// 교육자료는 분야가 따로 없어 유형·제목으로 연수·배움 모듈과 같은 분야를 고른다(교육자료에도 같은 분야 칩을 쓰기 위해)
+export const matCat = (m) => {
+  const t = `${m.title ?? ''} ${m.desc ?? ''}`;
+  if (m.cat) return m.cat;
+  if (m.type === '생활교육') return '생활교육';
+  if (/AI|디지털|에듀테크|코딩|태블릿|챗봇/.test(t)) return '디지털·AI';
+  if (m.type === '진로자료' || /진로|진학/.test(t)) return '진로교육';
+  if (/마음|쉼|회복|스트레스|소진|자기돌봄/.test(t)) return '정신건강·자기돌봄';
+  if (/학급|담임|학부모|학급 운영|자리 배치|생일|알림장/.test(t)) return '학급경영';
+  if (/교육과정|성취기준|재구성|단원 설계|프로젝트 수업 설계/.test(t)) return '교육과정';
+  if (m.type === '장학자료' || /업무|공문|행정|에듀파인|나이스|회의록|계획서/.test(t)) return '업무 역량';
+  return '수업·평가';
+};

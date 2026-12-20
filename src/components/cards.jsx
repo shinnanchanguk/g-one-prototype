@@ -53,7 +53,12 @@ export function TypeBadge({ t }) {
 }
 
 // 연수 한 건. 목록·첫 화면·검색 공용. 상세는 팝업 대신 카드 아래로 펼친다.
-export function TrainingCard({ t, compact, defaultOpen = false, thumb }) {
+// 내 성장 목표와 같은 분야임을 알리는 표시(연수·배움 모듈 카드 공통)
+export function GoalTag({ goal }) {
+  return <p className="goaltag" title={goal.title}><Icon name="flag" size={13} /><b>내 성장 목표</b><span>{goal.title}</span></p>;
+}
+
+export function TrainingCard({ t, compact, defaultOpen = false, thumb, goal }) {
   const img = thumb !== undefined ? thumb : thumbOf(t.cat, t.id);
   const { s } = useStore();
   const act = useTrainingActions();
@@ -66,13 +71,14 @@ export function TrainingCard({ t, compact, defaultOpen = false, thumb }) {
   const status = state === 'applied' ? ['신청함', 'green'] : state === 'soon' ? ['신청 예정', 'ink'] : state === 'closed' ? ['신청 마감', 'ink'] : dl <= 4 ? [`마감 ${dl}일 전`, 'orange'] : ['신청 중', 'green'];
   const btn = { applied: '신청 완료', open: '신청하기', soon: `${yy(t.applyFrom)}부터 신청`, closed: '신청 마감' }[state];
   return (
-    <article className={`tcard ${compact ? 'tcard--compact' : ''} ${open ? 'is-open' : ''}`}>
+    <article className={`tcard ${compact ? 'tcard--compact' : ''} ${open ? 'is-open' : ''} ${goal ? 'is-goal' : ''}`}>
       <div className={`tcard__thumb thumb--${CAT_THUMB[t.cat] ?? 0} ${img ? 'has-img' : ''}`}>
         {img ? <img className="thumb__img" src={img} alt="" loading="lazy" decoding="async" /> : <Icon name={CAT_ICON[t.cat] ?? 'book'} size={compact ? 24 : 30} />}
         <span className="mono thumb__label">{t.cat}</span>
         <button className={`tcard__keep ${kept ? 'is-on' : ''}`} onClick={() => act.keep(t)} aria-pressed={kept} aria-label={kept ? '관심 연수에서 빼기' : '관심 연수로 담기'}><Icon name="heart" size={16} /></button>
       </div>
       <div className="tcard__body">
+        {goal && <GoalTag goal={goal} />}
         <div className="tcard__labels">
           <TypeBadge t={t} />
           <InfoPop className="infopop--plain" label={DELIVERY_LABEL[t.delivery]} title={DELIVERY_LABEL[t.delivery]}>{DELIVERY_INFO[t.delivery]}</InfoPop>
@@ -118,11 +124,12 @@ export function TrainingCard({ t, compact, defaultOpen = false, thumb }) {
 }
 
 // 배움 모듈 한 건. 추천 모듈·나의 모듈·첫 화면 공용.
-export function ModuleCard({ m, onOpen }) {
+export function ModuleCard({ m, onOpen, goal }) {
   const st = useStore();
   const taken = !!st.s.takenModules[m.id];
   return (
-    <article className="modcard">
+    <article className={`modcard ${goal ? 'is-goal' : ''}`}>
+      {goal && <GoalTag goal={goal} />}
       <div className="modcard__head">
         <span className="chips"><Chip tone="green">{m.cat}</Chip>{m.share === '우리 학교' && <Chip tone="orange" solid>우리 학교 공유</Chip>}{m.share === '나만 보기' && <Chip>나만 보기</Chip>}{m.level && m.level !== '전체' && <Chip>{m.level}</Chip>}</span>
         <span className="mono">{m.weeks}주</span>
