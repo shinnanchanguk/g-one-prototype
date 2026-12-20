@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Radar, radarColor } from '../components/charts.jsx';
 import Icon from '../components/Icon.jsx';
@@ -41,11 +41,13 @@ export default function GrowthDesign() {
   const [slot, setSlot] = useState('');
 
   // 튜토리얼: 예시 고민과 예시 응답을 채운 채로 원하는 단계를 보여 준다
+  const fromTour = useRef(false);
   useTourCmd((d) => {
     if (!Number.isInteger(d.growth) || d.growth < 0 || d.growth > 4) return;
     setPeek(null);
     if (d.growth >= 0) setText((t) => (t.trim().length >= 10 ? t : SAMPLE));
     if (d.growth >= 1) setScores((sc) => (AREAS.every((a) => sc[a.key]) ? sc : EXAMPLE_SCORES));
+    fromTour.current = d.growth === 2;
     setStep(d.growth);
   });
   useEffect(() => {
@@ -63,6 +65,8 @@ export default function GrowthDesign() {
 
   useEffect(() => {
     if (step !== 2) return;
+    // 둘러보기로 넘어온 경우에는 분석 흉내(잠깐 기다림)를 건너뛰어 화면이 바로 자리를 잡게 한다
+    if (fromTour.current) { fromTour.current = false; setThinking(false); return; }
     setThinking(true);
     const t = setTimeout(() => setThinking(false), 1400);
     return () => clearTimeout(t);

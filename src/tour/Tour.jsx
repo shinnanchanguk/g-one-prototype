@@ -34,12 +34,16 @@ export default function Tour({ open, onClose }) {
   const [narrow, setNarrow] = useState(narrowNow);
   const [bubble, setBubble] = useState(null);
   const bubbleRef = useRef(null);
+  const readyRef = useRef(false);
+  const [ready, setReady] = useState(false);
+  const [anim, setAnim] = useState(null);
+  const holeRef = useRef(null);
   const step = STEPS[idx];
   const chapIdx = CHAPTERS.findIndex((c) => c.key === step.chap);
   const center = !step.target;
 
   const go = useCallback((i) => { setToc(false); setIdx(Math.max(0, Math.min(STEPS.length - 1, i))); }, []);
-  const close = useCallback(() => { clearTourCmd(); setHole(null); onClose(); }, [onClose]);
+  const close = useCallback(() => { clearTourCmd(); setHole(null); setBubble(null); onClose(); }, [onClose]);
 
   useEffect(() => { if (open) { setIdx(0); setToc(false); } }, [open]);
 
@@ -50,29 +54,60 @@ export default function Tour({ open, onClose }) {
     if (step.cmd) tourCmd(step.cmd);
   }, [open, idx]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 대상이 그려질 때까지 기다렸다가 머리말 아래로 스크롤해 둔다
+  // 장이 바뀐 바로 그 렌더에서 '준비 안 됨'으로 돌린다. (매 프레임 재는 아래 루프는 같은 렌더의 레이아웃 단계에서 한 번 먼저 돈다.
+  // 여기서 막지 않으면 스크롤하기 전의 새 대상 자리나 '없음'을 한 번 잡았다가 다시 맞추게 된다.)
+  useLayoutEffect(() => { readyRef.current = false; setReady(false); }, [open, idx]);
+
+  // 장을 넘기면: 이전 밝히기를 그 자리에 둔 채 말풍선만 잠깐 감추고, 새 화면의 대상이 자리를 잡을 때까지(몇 프레임 동안
+  // 크기 · 위치가 그대로일 때까지) 기다린 뒤 한 번에 스크롤한다. 그다음 밝히기와 말풍선이 새 자리로 한 번만 미끄러진다.
+  // (예전에는 이전 화면 자리를 먼저 밝히고, 늦게 부드러운 스크롤을 걸고, 밝히기가 스크롤을 뒤쫓아 두세 번 자리를 고쳤다.)
   useEffect(() => {
     if (!open) return undefined;
-    setHole(null);
-    if (center) { window.scrollTo({ top: 0, behavior: 'smooth' }); return undefined; }
-    let done = false;
+    readyRef.current = false;
+    setReady(false);
+    let cancelled = false;
+    let raf;
+    let animTimer;
+    const reveal = () => {
+      if (cancelled) return;
+      readyRef.current = true;
+      setReady(true);
+      setAnim(holeRef.current ? 'slide' : 'fade');
+      animTimer = setTimeout(() => setAnim(null), 450);
+    };
+    if (center) {
+      holeRef.current = null;
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      raf = requestAnimationFrame(reveal);
+      return () => { cancelled = true; cancelAnimationFrame(raf); clearTimeout(animTimer); };
+    }
     const t0 = performance.now();
-    const settle = (step.wait ?? 0) + 250;
+    const minWait = step.wait ?? 0;
+    let last = null;
+    let calm = 0;
+    const onRoute = () => (window.location.hash.slice(1).split('?')[0] || '/') === step.route;
     const tick = () => {
-      if (done) return;
-      const r = unionRect(step.target);
-      if (r && performance.now() - t0 > settle) {
-        const want = narrowNow() ? 64 : HEAD_OFFSET;
-        const top = Math.max(0, window.scrollY + r.top - want);
-        window.scrollTo({ top, behavior: narrowNow() ? 'auto' : 'smooth' });
-        done = true;
+      if (cancelled) return;
+      const now = performance.now();
+      const r = onRoute() ? unionRect(step.target) : null;
+      if (r) {
+        const key = [window.scrollY + r.top, r.left, r.width, r.height];
+        calm = last && key.every((v, i) => Math.abs(v - last[i]) < 1) ? calm + 1 : 0;
+        last = key;
+      }
+      const settled = r && calm >= 5 && now - t0 >= minWait;
+      if (settled || now - t0 > 3000) {
+        if (r) {
+          const want = narrowNow() ? 64 : HEAD_OFFSET;
+          window.scrollTo({ top: Math.max(0, last[0] - want), behavior: 'instant' });
+        }
+        raf = requestAnimationFrame(reveal);
         return;
       }
-      if (performance.now() - t0 > 4000) { done = true; return; }
-      setTimeout(tick, 80);
+      raf = requestAnimationFrame(tick);
     };
-    tick();
-    return () => { done = true; };
+    raf = requestAnimationFrame(tick);
+    return () => { cancelled = true; cancelAnimationFrame(raf); clearTimeout(animTimer); };
   }, [open, idx]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 밝힐 곳과 말풍선 자리를 매 프레임 다시 잰다(스크롤 · 화면 크기 · 늦게 그려지는 내용)
@@ -82,6 +117,7 @@ export default function Tour({ open, onClose }) {
     const loop = () => {
       const n = narrowNow();
       setNarrow((v) => (v === n ? v : n));
+      if (!readyRef.current) { raf = requestAnimationFrame(loop); return; }
       const vw = document.documentElement.clientWidth, vh = window.innerHeight;
       let h = null;
       let pos = null;
@@ -107,6 +143,7 @@ export default function Tour({ open, onClose }) {
           if (bottom - top > 24 && right - left > 24) h = { top, left, width: right - left, height: bottom - top };
         }
       }
+      holeRef.current = h;
       setHole((p) => (same(p, h) ? p : h));
       if (b && !center && !n) {
         if (!pos) pos = { left: vw - bw - EDGE * 2, top: vh - bh - EDGE * 2 };
@@ -191,10 +228,10 @@ export default function Tour({ open, onClose }) {
 
   return createPortal(
     <div className={`tour ${center ? 'tour--center' : ''} ${narrow ? 'tour--narrow' : ''}`} role="dialog" aria-modal="true" aria-label="교원성장플랫폼 둘러보기">
-      <div className="tour__shield" onMouseDown={(e) => e.preventDefault()} />
-      {!center && <div className={`tour__hole ${hole ? '' : 'is-off'}`} style={hole ?? undefined} aria-hidden />}
+      <div className={`tour__shield ${!center && !hole ? 'is-dim' : ''}`} onMouseDown={(e) => e.preventDefault()} />
+      {!center && <div className={`tour__hole ${hole ? '' : 'is-off'} ${anim ? `is-${anim}` : ''}`} style={hole ?? undefined} aria-hidden />}
       {center ? (
-        <div className={`tour__stage tour__stage--${step.visual}`} ref={bubbleRef} tabIndex={-1}>
+        <div className={`tour__stage tour__stage--${step.visual} ${ready ? '' : 'is-moving'}`} ref={bubbleRef} tabIndex={-1}>
           {head}
           {tocList}
           {step.visual === 'cover' || step.visual === 'closing' ? (
@@ -214,7 +251,7 @@ export default function Tour({ open, onClose }) {
           {controls}
         </div>
       ) : (
-        <div className={`tour__bubble ${step.visual ? 'tour__bubble--wide' : ''}`} ref={bubbleRef} tabIndex={-1} style={narrow ? undefined : (bubble ? { left: bubble.left, top: bubble.top } : { visibility: 'hidden' })}>
+        <div className={`tour__bubble ${step.visual ? 'tour__bubble--wide' : ''} ${ready ? '' : 'is-moving'} ${anim === 'slide' ? 'is-slide' : ''}`} ref={bubbleRef} tabIndex={-1} style={narrow ? undefined : (bubble ? { left: bubble.left, top: bubble.top } : { visibility: 'hidden' })}>
           {head}
           {tocList}
           {body}

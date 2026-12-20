@@ -1107,12 +1107,19 @@ img.thumb__img[src$="teach2.webp"] { object-position: 25% 80%; }
 
 /* ── 10차: 둘러보기(발표용 튜토리얼) ── */
 .tour { position: fixed; inset: 0; z-index: 10000; }
-.tour__shield { position: absolute; inset: 0; background: transparent; }
+.tour__shield { position: absolute; inset: 0; background: transparent; } /* 어둡기는 한 프레임에 바꾼다: 밝힌 곳의 그림자와 번갈아 서서히 바뀌면 중간에 깜빡인다 */
+.tour__shield.is-dim { background: rgba(17, 17, 17, 0.64); }
 .tour--center .tour__shield { background: rgba(17, 17, 17, 0.72); }
-.tour__hole { position: fixed; border-radius: 20px; box-shadow: 0 0 0 9999px rgba(17, 17, 17, 0.64); outline: 2px solid #fff; outline-offset: 2px; pointer-events: none; transition: top 0.35s ease, left 0.35s ease, width 0.35s ease, height 0.35s ease, opacity 0.2s; }
-.tour__hole.is-off { top: 50%; left: 50%; width: 0; height: 0; opacity: 0; outline: 0; box-shadow: 0 0 0 9999px rgba(17, 17, 17, 0.64); }
+.tour__hole { position: fixed; border-radius: 20px; box-shadow: 0 0 0 9999px rgba(17, 17, 17, 0.64); outline: 2px solid #fff; outline-offset: 2px; pointer-events: none; }
+.tour__hole.is-slide { transition: top 0.38s cubic-bezier(0.22, 1, 0.36, 1), left 0.38s cubic-bezier(0.22, 1, 0.36, 1), width 0.38s cubic-bezier(0.22, 1, 0.36, 1), height 0.38s cubic-bezier(0.22, 1, 0.36, 1); }
+.tour__hole.is-fade { animation: tour-fade 0.25s ease both; }
+.tour__hole.is-off { opacity: 0; box-shadow: none; outline: 0; }
+@keyframes tour-fade { from { outline-color: transparent; } }
 .tour__bubble, .tour__stage { position: fixed; background: var(--card); color: var(--ink); border: 1px solid var(--ink); border-radius: var(--r); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28); outline: none; display: flex; flex-direction: column; gap: 14px; }
-.tour__bubble { width: 420px; max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); overflow: auto; padding: 18px 20px 16px; transition: left 0.3s ease, top 0.3s ease; }
+.tour__bubble { width: 420px; max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); overflow: auto; padding: 18px 20px 16px; transition: opacity 0.2s ease; }
+.tour__bubble.is-slide { transition: opacity 0.2s ease, left 0.38s cubic-bezier(0.22, 1, 0.36, 1), top 0.38s cubic-bezier(0.22, 1, 0.36, 1); }
+.tour__bubble.is-moving, .tour__stage.is-moving { opacity: 0; transition: opacity 0.12s ease; }
+.tour__stage { transition: opacity 0.2s ease; }
 .tour__bubble--wide { width: 480px; }
 .tour__stage { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(980px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; padding: 22px 28px 20px; }
 /* 가운데 장(1~3, 27)은 높이를 같게 해 '다음'이 장마다 같은 자리에 서게 한다(화면 가운데 고정) */
@@ -1154,12 +1161,14 @@ img.thumb__img[src$="teach2.webp"] { object-position: 25% 80%; }
 .tour__cover-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .tour--narrow .tour__bubble { --pb: 12px; left: 8px !important; right: 8px; top: auto !important; bottom: 8px; width: auto; max-width: none; max-height: 48vh; padding: 14px 14px 12px; gap: 10px; transition: none; }
 .tour--narrow .tour__title { font-size: 19px; }
+.tour--narrow .tour__chap { min-height: 40px; }
+.tour--narrow .tour__head .iconbtn { width: 40px; height: 40px; }
 .tour--narrow .tour__keys li { font-size: 13px; padding: 4px 10px; }
 /* 폰: 가운데 장도 말풍선과 같이 아래에 붙여, 연달아 누르는 '다음'이 모든 장에서 같은 자리 */
 .tour--narrow .tour__stage { --pb: 12px; left: 8px; right: 8px; top: auto; bottom: 8px; transform: none; width: auto; padding: 16px 14px 12px; max-height: calc(100vh - 16px); }
 .tour--narrow .tour__cover { grid-template-columns: minmax(0, 1fr); gap: 16px; justify-items: start; }
 .tour--narrow .tour__cover .tv-qr { justify-self: center; margin-bottom: 12px; }
-@media (prefers-reduced-motion: reduce) { .tour__hole, .tour__bubble, .tour__bar span { transition: none; } .tv-axis li, .tv-compare__row, .tv-gather__src li, .tv-ring { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .tour__hole, .tour__hole.is-slide, .tour__bubble, .tour__bubble.is-slide, .tour__bubble.is-moving, .tour__stage, .tour__stage.is-moving, .tour__bar span { transition: none; } .tour__hole.is-fade { animation: none; } .tv-axis li, .tv-compare__row, .tv-gather__src li, .tv-ring { animation: none !important; } }
 
 /* 둘러보기 그림 */
 .tv-qr { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 20px; background: #fff; text-align: center; }

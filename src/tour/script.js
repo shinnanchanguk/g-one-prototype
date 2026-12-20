@@ -67,7 +67,7 @@ export const STEPS = [
     visual: 'decagon',
   },
   {
-    chap: 'growth', route: '/growth/design', cmd: { growth: 2 }, target: ['.tour-gd-radar'], wait: 1000,
+    chap: 'growth', route: '/growth/design', cmd: { growth: 2 }, target: ['.tour-gd-radar'],
     title: '남과 비교하지 않고, 지난 나와 비교합니다',
     keys: ['평균 대비 그래프는 없앰', '3월의 나와 오늘의 나', '관심이 옮겨 간 길이 보임', 'AI가 고민 글에서 성장 키워드'],
   },
